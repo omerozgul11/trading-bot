@@ -49,6 +49,17 @@ python_version = "3.11"
 strict = true
 files = ["src"]
 
+# Third-party SDKs without complete type information. Keep our code strict; don't fail on theirs.
+[[tool.mypy.overrides]]
+module = ["alpaca.*", "pandas", "pandas.*"]
+ignore_missing_imports = true
+
+# Adapter modules wrap untyped SDK calls; relax only the untyped-call check there.
+[[tool.mypy.overrides]]
+module = ["tradingbot.brokers.alpaca", "tradingbot.data.alpaca_data", "tradingbot.data.cache"]
+disallow_untyped_calls = false
+warn_return_any = false
+
 [tool.pytest.ini_options]
 addopts = "-q"
 testpaths = ["tests"]

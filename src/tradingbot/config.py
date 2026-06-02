@@ -7,21 +7,18 @@ live; live is hard-gated elsewhere (ADR-008) and additionally requires credentia
 
 from __future__ import annotations
 
-from enum import StrEnum
 from pathlib import Path
 
 from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from tradingbot.enums import Mode
+
+# Re-exported for callers that import Mode from config (it canonically lives in enums.py).
+__all__ = ["LIVE_BASE_URL", "PAPER_BASE_URL", "Mode", "Settings", "load_settings"]
+
 PAPER_BASE_URL = "https://paper-api.alpaca.markets"
 LIVE_BASE_URL = "https://api.alpaca.markets"
-
-
-class Mode(StrEnum):
-    """Execution mode. Paper is the safe default; live is hard-gated."""
-
-    PAPER = "paper"
-    LIVE = "live"
 
 
 class Settings(BaseSettings):
