@@ -123,8 +123,14 @@ def cmd_backtest(args: argparse.Namespace, settings: Settings) -> int:
             )
             return 1
 
+    risk = None
+    if args.risk:
+        from tradingbot.risk.manager import RiskManager
+
+        risk = RiskManager.from_settings(settings)
+
     strategy = _build_strategy(args)
-    engine = Engine(SimulatedBroker(starting_cash=args.cash), [strategy])
+    engine = Engine(SimulatedBroker(starting_cash=args.cash), [strategy], risk=risk)
     result = engine.run_backtest(args.symbol, bars)
     m = result.metrics
     log.info(
@@ -155,6 +161,7 @@ def build_parser() -> argparse.ArgumentParser:
     bt.add_argument("--slow", type=int, default=50)
     bt.add_argument("--cash", type=float, default=100_000.0)
     bt.add_argument("--demo", action="store_true", help="Use deterministic synthetic data.")
+    bt.add_argument("--risk", action="store_true", help="Apply the risk manager + kill switch.")
     return parser
 
 

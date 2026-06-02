@@ -1,11 +1,12 @@
 """The single execution engine (01-architecture.md §1, ADR-002).
 
-ONE decision loop drives both backtest and live: Data → Strategies → Aggregation → (Risk, Phase 5)
-→ sizing → Broker. Backtest vs live differ only in the injected ``DataProvider``/``Broker`` — never
-in strategy, aggregation, or decision logic. That is what guarantees backtest == live parity.
+ONE decision loop drives both backtest and live: Data → Strategies → Aggregation → Risk → Broker.
+Backtest vs live differ only in the injected ``DataProvider``/``Broker`` — never in strategy,
+aggregation, risk, or decision logic. That is what guarantees backtest == live parity.
 
 ``decide(ctx)`` is the broker-independent decision unit a live loop calls per new bar;
-``run_backtest`` simply calls it over an expanding window of historical bars.
+``run_backtest`` simply calls it over an expanding window of historical bars. When a ``RiskManager``
+is supplied it sizes/gates every order (fail closed); otherwise a plain ``SizingPolicy`` is used.
 """
 
 from __future__ import annotations
@@ -17,12 +18,13 @@ from decimal import Decimal
 import pandas as pd
 
 from tradingbot.aggregation.base import SignalAggregator, StrategyVote
-from tradingbot.brokers.base import BrokerInterface
+from tradingbot.brokers.base import BrokerInterface, OrderRequest
 from tradingbot.brokers.simulated import SimulatedBroker
 from tradingbot.enums import Signal
 from tradingbot.execution.idempotency import make_client_order_id
 from tradingbot.execution.metrics import Metrics, compute_metrics
 from tradingbot.execution.sizing import FixedFractionSizing, SizingPolicy
+from tradingbot.risk.manager import RiskManager
 from tradingbot.strategies.base import Strategy, StrategyContext
 
 
@@ -49,6 +51,7 @@ class Engine:
         strategies: list[Strategy],
         aggregator: SignalAggregator | None = None,
         sizing: SizingPolicy | None = None,
+        risk: RiskManager | None = None,
         name: str = "engine",
     ) -> None:
         if not strategies:
@@ -58,6 +61,7 @@ class Engine:
         self._broker = broker
         self._strategies = strategies
         self._aggregator = aggregator
+        self._risk = risk
         self._sizing: SizingPolicy = sizing if sizing is not None else FixedFractionSizing()
         self._name = name
 
@@ -74,10 +78,17 @@ class Engine:
         return self._aggregator.reconcile(votes)
 
     def execute(self, symbol: str, bar_ts: datetime, signal: Signal, price: Decimal) -> None:
-        """Translate a signal into a deduped order via the sizing policy and submit it."""
+        """Turn a signal into a deduped order via the risk manager (or sizing) and submit it."""
         account = self._broker.get_account()
         position = self._broker.get_position(symbol)
-        request = self._sizing.order_for(symbol, signal, account.equity, position, price)
+
+        request: OrderRequest | None
+        if self._risk is not None:
+            decision = self._risk.evaluate(symbol, signal, price, account, position)
+            request = decision.order if decision.approved else None
+        else:
+            request = self._sizing.order_for(symbol, signal, account.equity, position, price)
+
         if request is None:
             return
         client_order_id = make_client_order_id(self._name, symbol, bar_ts, request.side.value)
@@ -103,6 +114,11 @@ class Engine:
             ts = window.index[-1]
             price = Decimal(str(window["close"].iloc[-1]))
             self._broker.set_price(symbol, price)  # mark before valuation/fills
+
+            equity = self._broker.get_account().equity
+            if self._risk is not None:
+                # Drives the kill switch + daily-loss baseline before any entry decision.
+                self._risk.update_equity(equity, day=ts.date())
 
             if i + 1 >= start:
                 signal = self.decide(StrategyContext(symbol=symbol, bars=window))
