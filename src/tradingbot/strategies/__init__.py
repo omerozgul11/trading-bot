@@ -11,13 +11,29 @@ from tradingbot.strategies.base import (
     crossed_above,
     crossed_below,
 )
+from tradingbot.strategies.composite import (
+    ConfluenceStrategy,
+    Factor,
+    MacdFactor,
+    RsiFactor,
+    TrendFactor,
+    VwapFactor,
+    WeightedScoreStrategy,
+)
 from tradingbot.strategies.single import MovingAverageCrossover, RsiThreshold
 
 __all__ = [
+    "ConfluenceStrategy",
+    "Factor",
+    "MacdFactor",
     "MovingAverageCrossover",
+    "RsiFactor",
     "RsiThreshold",
     "Strategy",
     "StrategyContext",
+    "TrendFactor",
+    "VwapFactor",
+    "WeightedScoreStrategy",
     "crossed_above",
     "crossed_below",
 ]
