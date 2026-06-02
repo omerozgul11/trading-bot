@@ -28,6 +28,12 @@ def test_main_defaults_to_status(monkeypatch) -> None:  # type: ignore[no-untype
     assert main([]) == 0
 
 
+def test_backtest_demo_runs(monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    monkeypatch.setattr("tradingbot.cli.load_settings", _paper_settings)
+    assert main(["backtest", "--demo", "--strategy", "ma"]) == 0
+    assert main(["backtest", "--demo", "--strategy", "confluence"]) == 0
+
+
 def test_confirm_live_is_false_in_paper_mode() -> None:
     assert confirm_live(_paper_settings()) is False
 
