@@ -1,0 +1,40 @@
+# --- Secrets (NEVER commit) ---
+.env
+.env.*
+!.env.example
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+
+# --- Virtualenv ---
+.venv/
+venv/
+env/
+
+# --- Runtime artifacts ---
+data/*.db
+data/*.sqlite
+data/*.sqlite3
+data/*.parquet
+logs/*.log
+logs/*.jsonl
+
+# --- Tooling caches ---
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# --- OS / editor ---
+.DS_Store
+.idea/
+.vscode/
+
+# --- iCloud (repo lives under ~/Documents; avoid syncing heavy state) ---
+*.nosync
